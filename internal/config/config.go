@@ -1,0 +1,105 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/joho/godotenv"
+	"github.com/spf13/viper"
+)
+
+type Config struct {
+	Server
+}
+
+type Server struct {
+	Grace
+	HTTP
+}
+
+type HTTP struct {
+	Address      string
+	Port         string
+	ReadTimeout  time.Duration
+	WriteTimeout time.Duration
+}
+
+type Grace struct {
+	ShutDownTimeout time.Duration
+}
+
+// projectRoot resolves the repository root from this source file's location,
+// so config loading does not depend on the process working directory.
+// It walks up from cmd/config/config.go until it finds go.mod.
+func projectRoot() (string, error) {
+	// runtime.Caller(0) reports the compile-time path of this file, which is
+	// present both in `go run`/debug builds and in normal builds from source.
+	_, thisFile, _, ok := runtime.Caller(0)
+	if !ok {
+		return "", fmt.Errorf("cannot determine source file path")
+	}
+
+	dir := filepath.Dir(thisFile)
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir, nil
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", fmt.Errorf("go.mod not found above %s", thisFile)
+		}
+		dir = parent
+	}
+}
+
+func InitConfig() (*Config, error) {
+	root, err := projectRoot()
+	if err != nil {
+		return nil, err
+	}
+
+	// Load .env into the process environment. Missing .env is fine, because
+	// real environment variables (set by the shell or Kubernetes) take
+	// precedence over file values - godotenv.Load does not overwrite existing
+	// variables.
+	if err := godotenv.Load(filepath.Join(root, ".env")); err != nil && !os.IsNotExist(err) {
+		log.Fatal("failed load .env: %w", err)
+		return nil, errors.New("load env error")
+	}
+
+	v := viper.New()
+
+	// CONFIG_PATH overrides the default location, useful in containers where
+	// the source tree (and therefore runtime.Caller path) is not available.
+	configPath := os.Getenv("CONFIG_PATH")
+	if configPath == "" {
+		configPath = filepath.Join(root, "etc")
+	}
+	v.AddConfigPath(configPath)
+	v.SetConfigName("conf")
+	v.SetConfigType("yaml")
+
+	if err := v.ReadInConfig(); err != nil {
+		log.Fatalf("read config from %s: %v", configPath, err)
+		return nil, errors.New("read config error")
+	}
+
+	// Bind env vars explicitly so they are applied during Unmarshal.
+	// AutomaticEnv alone is ignored by Unmarshal.
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	v.AutomaticEnv()
+
+	conf := &Config{}
+	if err := v.Unmarshal(conf); err != nil {
+		log.Fatalf("decode config: %v", err)
+		return nil, errors.New("decode config error")
+	}
+
+	return conf, nil
+}

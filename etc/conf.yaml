@@ -1,0 +1,8 @@
+Server:
+  Grace:
+    ShutdownTimeout: 10s
+  HTTP:
+    Address: ${SERVER_HTTP_ADDRESS}
+    Port: ${SERVER_HTTP_PORT}
+    ReadTimeout: 10s
+    WriteTimeout: 15s
