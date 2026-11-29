@@ -21,6 +21,7 @@ type Config struct {
 type Server struct {
 	Grace
 	HTTP
+	Log
 }
 
 type HTTP struct {
@@ -32,6 +33,16 @@ type HTTP struct {
 
 type Grace struct {
 	ShutDownTimeout time.Duration
+}
+
+type Log struct {
+	Instrumentation string
+	Level           string
+	Otel
+}
+
+type Otel struct {
+	Enabled bool
 }
 
 // projectRoot resolves the repository root from this source file's location,

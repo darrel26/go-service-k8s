@@ -6,3 +6,8 @@ Server:
     Port: ${SERVER_HTTP_PORT}
     ReadTimeout: 10s
     WriteTimeout: 15s
+  Log:
+    Otel:
+      Enabled: false
+    Instrumentation: go-service-k8s
+    Level: info

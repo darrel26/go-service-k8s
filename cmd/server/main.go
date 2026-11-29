@@ -6,6 +6,7 @@ import (
 
 	"github.com/darrel26/go-service-k8s/internal/config"
 	"github.com/darrel26/go-service-k8s/internal/grace"
+	"github.com/darrel26/go-service-k8s/internal/lib"
 	"github.com/darrel26/go-service-k8s/internal/server"
 )
 
@@ -15,7 +16,20 @@ func main() {
 		log.Fatalf("load config: %v", err)
 	}
 
-	tp, err := server.InitTracer(context.Background())
+	ctx := context.Background()
+
+	logServer, err := lib.InitLog(ctx, lib.Log{
+		Level:           cfg.Log.Level,
+		Instrumentation: cfg.Log.Instrumentation,
+		Otel: lib.OtelLog{
+			Enabled: cfg.Log.Otel.Enabled,
+		},
+	})
+	if err != nil {
+		log.Fatalf("init log: %v", err)
+	}
+
+	tp, err := server.InitTracer(ctx)
 	if err != nil {
 		log.Fatalf("init tracer: %v", err)
 	}
@@ -25,7 +39,7 @@ func main() {
 		&cfg.HTTP,
 	)
 
-	app := grace.New(cfg.Grace.ShutDownTimeout, httpServer, server.NewTracerServer(tp))
+	app := grace.New(cfg.Grace.ShutDownTimeout, httpServer, server.NewTracerServer(tp), logServer)
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}

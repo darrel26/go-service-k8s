@@ -19,8 +19,12 @@ import (
 // a 500 with a generic message, and the original error is written to the log.
 func Wrap[Req any, Res any](fn func(r *http.Request, req Req) (Res, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+
+		ctx := context.WithValue(r.Context(), ContextKeyPath, r.URL.RequestURI())
+		r = r.WithContext(ctx)
+
 		resp := entity.Response{
-			TraceID:   traceID(r.Context()),
+			TraceID:   traceID(ctx),
 			Timestamp: time.Now().Format(time.RFC3339),
 			Messages:  "success",
 		}

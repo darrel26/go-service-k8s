@@ -1,3 +1,6 @@
+[![Built with Kiro](https://img.shields.io/badge/Built%20with-Kiro%20%2B%20Claude-7B61FF?style=flat-square)](https://kiro.dev)
+[![Go 1.26.2](https://img.shields.io/badge/Go-1.26.2-00ADD8?style=flat-square)](https://go.dev/doc/devel/release)
+
 ## Module 1: Containers and Kubernetes (Effort M)
 
 Project: **`go-service-k8s`**, a small Go REST/gRPC service deployed to Kubernetes.
@@ -23,6 +26,10 @@ Build
   - [ ] Fix `log.Fatal("failed load .env: %w", err)` in `internal/config/config.go` to `log.Fatalf` with `%v`
   - [ ] Document why `WriteTimeout` (15s) and `ShutDownTimeout` (10s) differ
   - [X] Grace timeouts loaded from `etc/conf.yaml`
+  - [X] Structured logs (`slog`) to stderr as JSON, with `trace_id`, `span_id`, and `path`
+    - [X] Request path is set in context by `lib.Wrap` and added to log records
+    - [X] OTLP log exporter can be turned off with `Server.Log.Otel.Enabled` in `etc/conf.yaml`
+    - [X] Design notes in `docs/log-fanout.md`
   - [ ] Keep `ShutDownTimeout` below the pod's `terminationGracePeriodSeconds` (30s default)
 - [ ] Dockerfile and image under a size you can state (record it).
 - [ ] K8s manifests or Helm chart in the repo.
@@ -61,11 +68,15 @@ go-service-k8s/
 │   │   └── response.go     # response envelope DTO
 │   └── lib/
 │       ├── bind.go         # request binding (body, query, path values)
+│       ├── context.go      # typed context keys and GetFromContext
 │       ├── errors.go       # error handling
+│       ├── log.go          # slog setup: stderr JSON + optional OTLP log exporter (fanout)
 │       └── response.go     # wraps handler results in the response envelope
 ├── etc/
 │   └── conf.yaml           # base config; values come from env
 ├── docs/
+│   ├── graceful-shutdown-port-8080.md
+│   └── log-fanout.md       # how the log fanout handler works
 ├── Makefile
 └── .env
 ```
