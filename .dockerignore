@@ -1,0 +1,14 @@
+.git
+.gitignore
+.github
+.vscode
+.idea
+docs
+*.md
+Dockerfile
+.dockerignore
+.env
+go-service-k8s
+*.out
+*.test
+*.exe

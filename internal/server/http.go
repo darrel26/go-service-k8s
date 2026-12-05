@@ -19,7 +19,11 @@ type HTTP struct {
 // NewHTTP builds an HTTP server listening on addr.
 func NewHTTP(handler http.Handler, cfg *config.HTTP) *HTTP {
 
-	handler = otelhttp.NewHandler(handler, "go-service-k8s")
+	handler = otelhttp.NewHandler(handler, "http.server", otelhttp.WithSpanNameFormatter(
+		func(_ string, r *http.Request) string {
+			return r.Method + " " + r.URL.Path
+		},
+	))
 
 	return &HTTP{
 		srv: &http.Server{

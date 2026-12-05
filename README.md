@@ -1,12 +1,9 @@
-[![Built with Kiro](https://img.shields.io/badge/Built%20with-Kiro%20%2B%20Claude-7B61FF?style=flat-square)](https://kiro.dev)
-[![Go 1.26.2](https://img.shields.io/badge/Go-1.26.2-00ADD8?style=flat-square)](https://go.dev/doc/devel/release)
-
 ## Module 1: Containers and Kubernetes (Effort M)
 
 Project: **`go-service-k8s`**, a small Go REST/gRPC service deployed to Kubernetes.
 
 Learn
-- [ ] Docker: multi-stage builds, non-root user, small images.
+- [X] Docker: multi-stage builds, non-root user, small images. See [docs/multi-stage-docker.md](docs/multi-stage-docker.md).
 - [ ] Kubernetes: Deployment, Service, Ingress, ConfigMap, Secret, liveness/readiness probes, resource requests/limits, HPA.
 - [ ] Helm or Kustomize basics.
 - [ ] Local cluster with kind or minikube.
@@ -30,14 +27,43 @@ Build
     - [X] Request path is set in context by `lib.Wrap` and added to log records
     - [X] OTLP log exporter can be turned off with `Server.Log.Otel.Enabled` in `etc/conf.yaml`
     - [X] Design notes in `docs/log-fanout.md`
-  - [ ] Keep `ShutDownTimeout` below the pod's `terminationGracePeriodSeconds` (30s default)
-- [ ] Dockerfile and image under a size you can state (record it).
+  - [X] Keep `ShutDownTimeout` below the pod's `terminationGracePeriodSeconds` (30s default)
+- [X] Dockerfile and image under a size you can state (record it).
+  - [X] Multi-stage `Dockerfile` (golang builder, distroless runtime, non-root user) and `.dockerignore`
+  - [X] Guide in `docs/multi-stage-docker.md`
+  - [X] `docker build -t go-service-k8s:dev .` succeeds
+  - [X] `docker run --rm -p 8080:8080 go-service-k8s:dev` serves `/healthz`
+  - [X] Container runs as non-root (image sets `USER nonroot:nonroot`)
+  - [X] Final image size: **30.4 MB uncompressed** / **7.3 MB compressed** (see [Container image](#container-image))
+  - [>] Optional: compare with a `scratch` runtime stage
 - [ ] K8s manifests or Helm chart in the repo.
 - [ ] README with architecture diagram and run steps.
 
 Done when
 - [ ] `make up` (or equivalent) starts it on a clean machine.
 - [ ] Public GitHub repo, pinned.
+
+---
+
+## Container image
+
+Two stages: `golang:1.26-alpine` compiles a static (`CGO_ENABLED=0`) binary, then `gcr.io/distroless/static-debian12:nonroot` runs it as a non-root user with no shell or package manager. `etc/conf.yaml` is copied in and `CONFIG_PATH=/app/etc` tells the app where to read it, since the source tree does not exist at runtime. The concepts behind each line are explained in [docs/multi-stage-docker.md](docs/multi-stage-docker.md).
+
+```bash
+docker build -t go-service-k8s:dev .
+docker run --rm -p 8080:8080 go-service-k8s:dev
+curl -s localhost:8080/healthz
+```
+
+**Recorded size** (`docker images go-service-k8s:dev`):
+
+| Metric | Size |
+| --- | --- |
+| Uncompressed | 30,364,951 B (30.4 MB) |
+| Compressed (`docker save`) | 7,273,472 B (7.3 MB) |
+| Binary inside image | 17,625,250 B (17.6 MB) |
+
+The binary is ~58% of the image. The rest is the distroless base (CA certs, tzdata, passwd). Swapping the runtime stage for `scratch` drops the image to ~18 MB but also removes CA certs, timezone data, and the named `nonroot` user.
 
 ---
 
@@ -76,7 +102,10 @@ go-service-k8s/
 │   └── conf.yaml           # base config; values come from env
 ├── docs/
 │   ├── graceful-shutdown-port-8080.md
-│   └── log-fanout.md       # how the log fanout handler works
+│   ├── log-fanout.md       # how the log fanout handler works
+│   └── multi-stage-docker.md  # multi-stage build concepts and Dockerfile walkthrough
+├── Dockerfile
+├── .dockerignore
 ├── Makefile
 └── .env
 ```

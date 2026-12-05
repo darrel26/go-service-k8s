@@ -70,28 +70,29 @@ func projectRoot() (string, error) {
 }
 
 func InitConfig() (*Config, error) {
-	root, err := projectRoot()
-	if err != nil {
-		return nil, err
-	}
+	// CONFIG_PATH overrides the default location. Containers have no source
+	// tree, so runtime.Caller cannot find go.mod there; in that case the
+	// runtime image provides etc/conf.yaml and sets CONFIG_PATH to its dir.
+	configPath := os.Getenv("CONFIG_PATH")
+	if configPath == "" {
+		root, err := projectRoot()
+		if err != nil {
+			return nil, err
+		}
+		configPath = filepath.Join(root, "etc")
 
-	// Load .env into the process environment. Missing .env is fine, because
-	// real environment variables (set by the shell or Kubernetes) take
-	// precedence over file values - godotenv.Load does not overwrite existing
-	// variables.
-	if err := godotenv.Load(filepath.Join(root, ".env")); err != nil && !os.IsNotExist(err) {
-		log.Fatal("failed load .env: %w", err)
-		return nil, errors.New("load env error")
+		// Load .env into the process environment. Missing .env is fine, because
+		// real environment variables (set by the shell or Kubernetes) take
+		// precedence over file values - godotenv.Load does not overwrite
+		// existing variables. Skipped when CONFIG_PATH is set, since that means
+		// env vars are supplied by the runtime.
+		if err := godotenv.Load(filepath.Join(root, ".env")); err != nil && !os.IsNotExist(err) {
+			return nil, fmt.Errorf("load .env: %w", err)
+		}
 	}
 
 	v := viper.New()
 
-	// CONFIG_PATH overrides the default location, useful in containers where
-	// the source tree (and therefore runtime.Caller path) is not available.
-	configPath := os.Getenv("CONFIG_PATH")
-	if configPath == "" {
-		configPath = filepath.Join(root, "etc")
-	}
 	v.AddConfigPath(configPath)
 	v.SetConfigName("conf")
 	v.SetConfigType("yaml")
