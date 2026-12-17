@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: go-service-authorization
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: go-service-authorization
+  ports:
+    - port: 80
+      targetPort: 8080
